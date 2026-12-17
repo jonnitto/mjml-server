@@ -1,0 +1,49 @@
+name: Test server
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t mjml-server-test .
+
+      - name: Start server and wait for healthcheck
+        run: |
+          docker run -d --name mjml-server-test -e CORS='*' mjml-server-test
+          for attempt in {1..30}; do
+            if docker exec mjml-server-test node healthcheck.js; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server did not become healthy" >&2
+          exit 1
+
+      - name: Test HTTP API
+        run: |
+          docker cp test mjml-server-test:/tmp/test
+          docker exec mjml-server-test node --test /tmp/test/server.test.js
+
+      - name: Test graceful shutdown
+        run: |
+          docker stop --time 5 mjml-server-test
+          test "$(docker inspect --format '{{.State.ExitCode}}' mjml-server-test)" = 0
+
+      - name: Show server logs on failure
+        if: failure()
+        run: docker logs mjml-server-test || true
+
+      - name: Remove container
+        if: always()
+        run: docker rm -f mjml-server-test || true

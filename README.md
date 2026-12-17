@@ -62,6 +62,9 @@ to loopback.
 
 ## Development
 
+The GitHub Actions test workflow builds the Docker image and checks the HTTP API,
+healthcheck, and graceful shutdown on pushes and pull requests.
+
 For development environments I would suggest to switch it to
 
 ```sh
