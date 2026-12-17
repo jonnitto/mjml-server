@@ -1,0 +1,55 @@
+name: Label pull requests
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const messages = [pr.title];
+            let cursor = null;
+            let hasNextPage;
+
+            do {
+              const result = await github.graphql(`
+                query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+                  repository(owner: $owner, name: $repo) {
+                    pullRequest(number: $number) {
+                      commits(first: 100, after: $cursor) {
+                        nodes { commit { message } }
+                        pageInfo { hasNextPage endCursor }
+                      }
+                    }
+                  }
+                }
+              `, { owner, repo, number: pr.number, cursor });
+              const commits = result.repository.pullRequest.commits;
+              messages.push(...commits.nodes.map(({ commit }) => commit.message));
+              hasNextPage = commits.pageInfo.hasNextPage;
+              cursor = commits.pageInfo.endCursor;
+            } while (hasNextPage);
+
+            const labels = new Set();
+            if (pr.user.login === 'dependabot[bot]') labels.add('dependencies');
+            for (const message of messages) {
+              if (/\b(update|updates|updated|new)\b/i.test(message)) labels.add('enhancement');
+              if (/\b(fix|fixes|fixed)\b/i.test(message)) labels.add('bug');
+              if (/\bdocs?\b/i.test(message)) labels.add('documentation');
+            }
+            for (const label of pr.labels) labels.delete(label.name);
+            if (labels.size) {
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: pr.number, labels: [...labels],
+              });
+            }

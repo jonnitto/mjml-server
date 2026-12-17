@@ -64,6 +64,9 @@ to loopback.
 
 The GitHub Actions test workflow builds the Docker image and checks the HTTP API,
 healthcheck, and graceful shutdown on pushes and pull requests.
+Pull requests are labeled from their titles and commit messages: `Update` and
+`New` add `enhancement`, `Fix` adds `bug`, and `Docs` adds `documentation`.
+Dependabot pull requests also receive `dependencies`. Labels are only added, not removed.
 
 For development environments I would suggest to switch it to
 

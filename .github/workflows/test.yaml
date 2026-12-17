@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test PR labeling
+        run: node --test test/label-pr.test.js
+
       - name: Build Docker image
         run: docker build -t mjml-server-test .
 
