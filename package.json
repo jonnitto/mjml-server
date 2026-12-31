@@ -11,7 +11,7 @@
     "healthcheck": "node healthcheck.js"
   },
   "dependencies": {
-    "cssnano": "^10.2.0",
+    "cssnano": "^10.3.0",
     "mjml": "^5.4.1"
   }
 }
